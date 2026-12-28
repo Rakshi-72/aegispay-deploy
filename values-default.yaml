@@ -1,0 +1,150 @@
+# Default configuration shared by all namespaces on the current environment branch.
+# Precedence (lowest -> highest):
+#   1. charts/aegispay-chart/values.yaml      (chart baseline)
+#   2. values-default.yaml                    (this file: global env + MS app config)
+#   3. namespaces/<namespace>.yaml            (namespace-level overrides)
+
+aegispay-chart:
+  imageRegistry: ghcr.io/aegispay
+  pullPolicy: IfNotPresent
+
+  # Global environment variables injected into EVERY microservice container.
+  # Override any key inside namespaces/<ns>.yaml or per-MS env below.
+  global:
+    env:
+      AEGIS_ENV: "iso"
+      QUARKUS_PROFILE: "prod"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability.svc.cluster.local:4317"
+      OTEL_TRACES_EXPORTER: "otlp"
+      OTEL_METRICS_EXPORTER: "otlp"
+      OTEL_LOGS_EXPORTER: "otlp"
+      QUARKUS_LOG_CONSOLE_JSON: "true"
+      QUARKUS_LOG_LEVEL: "INFO"
+      QUARKUS_MONGODB_CONNECTION_STRING: "mongodb://mongodb.data.svc.cluster.local:27017/?replicaSet=rs0"
+      KAFKA_BOOTSTRAP_SERVERS: "kafka.data.svc.cluster.local:9092"
+      QUARKUS_REDIS_HOSTS: "redis://redis.data.svc.cluster.local:6379"
+      AEGIS_OIDC_AUTH_SERVER_URL: "http://keycloak.identity.svc.cluster.local:8080/realms/aegispay"
+      AEGIS_OIDC_ISSUER: "http://keycloak.identity.svc.cluster.local:8080/realms/aegispay"
+      AEGIS_OIDC_AUDIENCE: "aegispay-api"
+      AEGIS_PKI_DIR: "/etc/aegispay/certs"
+
+  serviceMonitor:
+    enabled: false
+
+  networkPolicy:
+    enabled: true
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+
+  services:
+    payment:
+      name: aegispay-payment-edsa-svc
+      arch: edsa
+      imageTag: "0.1.0-SNAPSHOT"
+      port: 8081
+      grpcPort: null
+      replicas: 1
+      minReplicas: 1
+      maxReplicas: 4
+      cpuRequest: 250m
+      cpuLimit: "1"
+      memRequest: 384Mi
+      memLimit: 768Mi
+      ingressFromEnvoy: true
+      egress:
+        riskGrpc: true
+        mongo: true
+        redis: true
+        kafka: true
+        publicHttps: false
+      # Per-MS Quarkus application properties / env vars (overrides global.env)
+      env:
+        QUARKUS_MONGODB_DATABASE: "payments_db"
+        QUARKUS_GRPC_CLIENTS_RISK_SCORING_HOST: "aegispay-risk-soa-svc"
+        QUARKUS_GRPC_CLIENTS_RISK_SCORING_PORT: "9001"
+        AEGIS_RISK_FAILURE_POLICY: "SOFT_REVIEW"
+        AEGIS_SDK_DEPRECATION_ENABLED: "true"
+        AEGIS_SDK_DEPRECATION_DATE: "2026-12-01T00:00:00Z"
+        AEGIS_SDK_SUNSET_DATE: "2027-06-01T00:00:00Z"
+        AEGIS_SDK_SUCCESSOR_URI: "/v2/payments"
+
+    ledger:
+      name: aegispay-ledger-edsa-svc
+      arch: edsa
+      imageTag: "0.1.0-SNAPSHOT"
+      port: 8082
+      grpcPort: null
+      replicas: 1
+      minReplicas: 1
+      maxReplicas: 4
+      cpuRequest: 250m
+      cpuLimit: "1"
+      memRequest: 384Mi
+      memLimit: 768Mi
+      ingressFromEnvoy: true
+      egress:
+        riskGrpc: false
+        mongo: true
+        redis: true
+        kafka: true
+        publicHttps: false
+      env:
+        QUARKUS_MONGODB_DATABASE: "ledger_db"
+        AEGIS_LEDGER_FEE_BPS: "300"
+
+    risk:
+      name: aegispay-risk-soa-svc
+      arch: soa
+      imageTag: "0.1.0-SNAPSHOT"
+      port: 8083
+      grpcPort: 9001
+      replicas: 1
+      minReplicas: 1
+      maxReplicas: 6
+      cpuRequest: 250m
+      cpuLimit: "1"
+      memRequest: 256Mi
+      memLimit: 512Mi
+      ingressFromEnvoy: false
+      egress:
+        riskGrpc: false
+        mongo: true
+        redis: true
+        kafka: false # Pure SOA: physically blocked from Kafka port 9092!
+        publicHttps: false
+      env:
+        QUARKUS_MONGODB_DATABASE: "risk_db"
+        QUARKUS_GRPC_SERVER_PORT: "9001"
+        AEGIS_RISK_REDIS_ENABLED: "true"
+
+    notification:
+      name: aegispay-notification-eda-svc
+      arch: eda
+      imageTag: "0.1.0-SNAPSHOT"
+      port: 8084
+      grpcPort: null
+      replicas: 1
+      minReplicas: 1
+      maxReplicas: 4
+      cpuRequest: 200m
+      cpuLimit: 750m
+      memRequest: 256Mi
+      memLimit: 512Mi
+      ingressFromEnvoy: false # Pure EDA: zero inbound business HTTP ingress!
+      egress:
+        riskGrpc: false
+        mongo: true
+        redis: false
+        kafka: true
+        publicHttps: true
+      env:
+        QUARKUS_MONGODB_DATABASE: "webhooks_db"
+        # NOTE: Secrets are injected via External Secrets Operator / Vault K8s Secret, NEVER in Git!
+        AEGIS_WEBHOOK_DEFAULT_TARGET_URL: "https://webhooks.example.com/aegispay"

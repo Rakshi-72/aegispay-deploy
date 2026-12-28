@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+    branches: ["iso", "qcp", "uat", "pdt", "prd"]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: azure/setup-helm@v4
+      - run: helm lint charts/aegispay-chart
+      - run: helm lint .
+      - run: helm template aegispay . -f values-default.yaml -f namespaces/aegispay-core.yaml > /dev/null
+      - run: helm template aegispay . -f values-default.yaml -f namespaces/aegispay-pci.yaml > /dev/null
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          severity: HIGH,CRITICAL
+          exit-code: "1"

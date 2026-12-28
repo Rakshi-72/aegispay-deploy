@@ -1,0 +1,20 @@
+{{- if .Values.serviceMonitor.enabled }}
+{{- range $key, $svc := .Values.services }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $svc.name }}
+  labels:
+    app: {{ $svc.name }}
+    {{- include "aegispay.labels" $ | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ $svc.name }}
+  endpoints:
+    - port: http
+      path: /q/metrics
+      interval: 15s
+{{- end }}
+{{- end }}

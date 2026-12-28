@@ -1,0 +1,21 @@
+apiVersion: v2
+name: aegispay-deploy
+description: >
+  Umbrella Helm deployment chart for AegisPay (branch-per-environment GitOps:
+  iso -> qcp -> uat -> pdt -> prd). CI bumps dependency/service versions here on MS merge.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+# Microservice chart/version manifest bumped automatically by MS merge CI pipelines.
+dependencies:
+  - name: aegispay-chart
+    version: 0.1.0
+    repository: "file://./charts/aegispay-chart"
+
+# Logical service release matrix (used by scripts/bump-service-version.sh & release audits)
+annotations:
+  aegispay.io/payment-edsa-svc: "0.1.0-SNAPSHOT"
+  aegispay.io/ledger-edsa-svc: "0.1.0-SNAPSHOT"
+  aegispay.io/risk-soa-svc: "0.1.0-SNAPSHOT"
+  aegispay.io/notification-eda-svc: "0.1.0-SNAPSHOT"

@@ -1,0 +1,59 @@
+# Argo CD ApplicationSet — open-source equivalent of an internal "Deployment Manager".
+# Reconciles every environment branch (iso, qcp, uat, pdt, prd) + namespace override automatically.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: aegispay-platform
+  namespace: argocd
+spec:
+  goTemplate: true
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - env: iso
+                  branch: iso
+                - env: qcp
+                  branch: qcp
+                - env: uat
+                  branch: uat
+                - env: pdt
+                  branch: pdt
+                - env: prd
+                  branch: prd
+          - list:
+              elements:
+                - namespace: aegispay-core
+                - namespace: aegispay-pci
+  template:
+    metadata:
+      name: "aegispay-{{ .env }}-{{ .namespace }}"
+      labels:
+        aegispay.io/env: "{{ .env }}"
+        aegispay.io/namespace: "{{ .namespace }}"
+    spec:
+      project: aegispay
+      source:
+        repoURL: https://github.com/<your-org>/aegispay-deploy.git
+        targetRevision: "{{ .branch }}"
+        path: .
+        helm:
+          valueFiles:
+            - values-default.yaml
+            - "namespaces/{{ .namespace }}.yaml"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .env }}-{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 3
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 2m
+        syncOptions:
+          - CreateNamespace=true

@@ -1,0 +1,90 @@
+{{- range $key, $svc := .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $svc.name }}
+  labels:
+    app: {{ $svc.name }}
+    aegispay.io/arch: {{ $svc.arch }}
+    {{- include "aegispay.labels" $ | nindent 4 }}
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $svc.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $svc.name }}
+        aegispay.io/arch: {{ $svc.arch }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: {{ $.Values.securityContext.runAsNonRoot }}
+        runAsUser: {{ $.Values.securityContext.runAsUser }}
+        runAsGroup: {{ $.Values.securityContext.runAsGroup }}
+        fsGroup: {{ $.Values.securityContext.runAsGroup }}
+      containers:
+        - name: {{ $svc.name }}
+          {{- if $svc.imageDigest }}
+          image: "{{ $.Values.imageRegistry }}/{{ $svc.name }}@{{ $svc.imageDigest }}"
+          {{- else }}
+          image: "{{ $.Values.imageRegistry }}/{{ $svc.name }}:{{ $svc.imageTag | default $.Values.imageTag }}"
+          {{- end }}
+          imagePullPolicy: {{ $.Values.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: {{ $.Values.securityContext.allowPrivilegeEscalation }}
+            readOnlyRootFilesystem: {{ $.Values.securityContext.readOnlyRootFilesystem }}
+            capabilities:
+              drop: {{ toJson $.Values.securityContext.capabilities.drop }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+            {{- if $svc.grpcPort }}
+            - name: grpc
+              containerPort: {{ $svc.grpcPort }}
+            {{- end }}
+          env:
+            - name: AEGIS_SDK_ARCH
+              value: {{ upper $svc.arch }}
+            {{- $mergedEnv := mergeOverwrite (dict) ($.Values.global.env | default dict) ($svc.env | default dict) -}}
+            {{- range $k, $v := $mergedEnv }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: {{ $svc.cpuRequest }}
+              memory: {{ $svc.memRequest }}
+            limits:
+              cpu: {{ $svc.cpuLimit }}
+              memory: {{ $svc.memLimit }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

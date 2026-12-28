@@ -1,0 +1,32 @@
+# Namespace override file for `aegispay-pci` (strict compliance / zero-trust tier).
+# Demonstrates overriding global env, mTLS profile, replicas, and fail-closed risk posture.
+
+aegispay-chart:
+  global:
+    env:
+      AEGIS_NAMESPACE: "aegispay-pci"
+      QUARKUS_PROFILE: "prod,mtls"
+      QUARKUS_LOG_LEVEL: "WARN"
+
+  serviceMonitor:
+    enabled: true
+
+  services:
+    payment:
+      replicas: 3
+      minReplicas: 3
+      maxReplicas: 10
+      env:
+        AEGIS_RISK_FAILURE_POLICY: "FAIL_CLOSED"
+    ledger:
+      replicas: 3
+      minReplicas: 3
+      maxReplicas: 10
+    risk:
+      replicas: 3
+      minReplicas: 3
+      maxReplicas: 10
+    notification:
+      replicas: 2
+      minReplicas: 2
+      maxReplicas: 8

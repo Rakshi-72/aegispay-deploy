@@ -1,0 +1,109 @@
+imageRegistry: aegispay
+imageTag: jvm
+pullPolicy: IfNotPresent
+
+# Global environment variables merged into every microservice Deployment.
+# Per-service `env` overrides keys defined here.
+global:
+  env: {}
+
+serviceMonitor:
+  enabled: false
+
+networkPolicy:
+  enabled: true
+
+podSecurity:
+  # Enable when cluster manages namespace PodSecurity admission labels via Helm.
+  manageNamespaceLabels: false
+  enforce: restricted
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 1001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+services:
+  payment:
+    name: aegispay-payment-edsa-svc
+    arch: edsa
+    port: 8081
+    grpcPort: null
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: 250m
+    cpuLimit: "1"
+    memRequest: 384Mi
+    memLimit: 768Mi
+    ingressFromEnvoy: true
+    egress:
+      riskGrpc: true
+      mongo: true
+      redis: true
+      kafka: true
+      publicHttps: false
+
+  ledger:
+    name: aegispay-ledger-edsa-svc
+    arch: edsa
+    port: 8082
+    grpcPort: null
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: 250m
+    cpuLimit: "1"
+    memRequest: 384Mi
+    memLimit: 768Mi
+    ingressFromEnvoy: true
+    egress:
+      riskGrpc: false
+      mongo: true
+      redis: true
+      kafka: true
+      publicHttps: false
+
+  risk:
+    name: aegispay-risk-soa-svc
+    arch: soa
+    port: 8083
+    grpcPort: 9001
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 8
+    cpuRequest: 250m
+    cpuLimit: "1"
+    memRequest: 256Mi
+    memLimit: 512Mi
+    ingressFromEnvoy: false
+    egress:
+      riskGrpc: false
+      mongo: true
+      redis: true
+      kafka: false # Pure SOA: physically blocked from Kafka port 9092!
+      publicHttps: false
+
+  notification:
+    name: aegispay-notification-eda-svc
+    arch: eda
+    port: 8084
+    grpcPort: null
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: 200m
+    cpuLimit: 750m
+    memRequest: 256Mi
+    memLimit: 512Mi
+    ingressFromEnvoy: false # Pure EDA: zero inbound business HTTP ingress!
+    egress:
+      riskGrpc: false
+      mongo: true
+      redis: false
+      kafka: true
+      publicHttps: true

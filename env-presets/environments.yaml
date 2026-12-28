@@ -1,0 +1,46 @@
+# Environment branch presets used by scripts/create-env-branches.sh after your initial commit on `iso`.
+# Each file shows the exact delta applied when cutting qcp, uat, pdt, and prd branches.
+iso:
+  AEGIS_ENV: "iso"
+  QUARKUS_PROFILE: "prod"
+  QUARKUS_LOG_LEVEL: "DEBUG"
+  replicas: 1
+  minReplicas: 1
+  riskFailurePolicy: "SOFT_REVIEW"
+  serviceMonitorEnabled: false
+
+qcp:
+  AEGIS_ENV: "qcp"
+  QUARKUS_PROFILE: "prod"
+  QUARKUS_LOG_LEVEL: "INFO"
+  replicas: 1
+  minReplicas: 1
+  riskFailurePolicy: "SOFT_REVIEW"
+  serviceMonitorEnabled: false
+
+uat:
+  AEGIS_ENV: "uat"
+  QUARKUS_PROFILE: "prod,mtls"
+  QUARKUS_LOG_LEVEL: "INFO"
+  replicas: 2
+  minReplicas: 2
+  riskFailurePolicy: "SOFT_REVIEW"
+  serviceMonitorEnabled: true
+
+pdt:
+  AEGIS_ENV: "pdt"
+  QUARKUS_PROFILE: "prod,mtls"
+  QUARKUS_LOG_LEVEL: "INFO"
+  replicas: 2
+  minReplicas: 2
+  riskFailurePolicy: "FAIL_CLOSED"
+  serviceMonitorEnabled: true
+
+prd:
+  AEGIS_ENV: "prd"
+  QUARKUS_PROFILE: "prod,mtls"
+  QUARKUS_LOG_LEVEL: "WARN"
+  replicas: 3
+  minReplicas: 3
+  riskFailurePolicy: "FAIL_CLOSED"
+  serviceMonitorEnabled: true

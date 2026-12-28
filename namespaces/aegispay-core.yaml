@@ -1,0 +1,16 @@
+# Namespace override file for `aegispay-core`.
+# Applied AFTER values-default.yaml so only deltas live here.
+
+aegispay-chart:
+  global:
+    env:
+      AEGIS_NAMESPACE: "aegispay-core"
+      QUARKUS_LOG_LEVEL: "INFO"
+
+  services:
+    payment:
+      env:
+        AEGIS_RISK_FAILURE_POLICY: "SOFT_REVIEW"
+    risk:
+      replicas: 2
+      minReplicas: 2

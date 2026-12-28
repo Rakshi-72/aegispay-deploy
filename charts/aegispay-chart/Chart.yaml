@@ -1,0 +1,6 @@
+apiVersion: v2
+name: aegispay-chart
+description: Hardened Kubernetes Helm chart for AegisPay microservices with topology-enforcing NetworkPolicies (soa / eda / edsa).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

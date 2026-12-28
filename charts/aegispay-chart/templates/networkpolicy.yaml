@@ -1,0 +1,112 @@
+{{- if .Values.networkPolicy.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+
+{{- range $key, $svc := .Values.services }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $svc.name }}-policy
+  labels:
+    app: {{ $svc.name }}
+    aegispay.io/arch: {{ $svc.arch }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $svc.name }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    {{- if $svc.ingressFromEnvoy }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app: envoy
+      ports:
+        - protocol: TCP
+          port: {{ $svc.port }}
+    {{- end }}
+    {{- if $svc.grpcPort }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app: aegispay-payment-edsa-svc
+      ports:
+        - protocol: TCP
+          port: {{ $svc.grpcPort }}
+    {{- end }}
+    # Health/metrics scrape from observability plane only
+    - from:
+        - podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: {{ $svc.port }}
+  egress:
+    # DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if $svc.egress.riskGrpc }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: aegispay-risk-soa-svc
+      ports:
+        - protocol: TCP
+          port: 9001
+    {{- end }}
+    {{- if $svc.egress.mongo }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: mongodb
+      ports:
+        - protocol: TCP
+          port: 27017
+    {{- end }}
+    {{- if $svc.egress.redis }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: redis
+      ports:
+        - protocol: TCP
+          port: 6379
+    {{- end }}
+    {{- if $svc.egress.kafka }}
+    - to:
+        - podSelector:
+            matchLabels:
+              app: kafka
+      ports:
+        - protocol: TCP
+          port: 9092
+    {{- end }}
+    {{- if $svc.egress.publicHttps }}
+    # Outbound merchant webhooks: allow public HTTPS only (block RFC1918 + cloud metadata)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 127.0.0.0/8
+              - 100.64.0.0/10
+      ports:
+        - protocol: TCP
+          port: 443
+    {{- end }}
+{{- end }}
+{{- end }}
