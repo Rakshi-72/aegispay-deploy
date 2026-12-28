@@ -78,9 +78,11 @@ spec:
             requests:
               cpu: {{ $svc.cpuRequest }}
               memory: {{ $svc.memRequest }}
+              ephemeral-storage: {{ $svc.ephemeralStorageRequest | default "128Mi" }}
             limits:
               cpu: {{ $svc.cpuLimit }}
               memory: {{ $svc.memLimit }}
+              ephemeral-storage: {{ $svc.ephemeralStorageLimit | default "512Mi" }}
           volumeMounts:
             - name: tmp
               mountPath: /tmp
