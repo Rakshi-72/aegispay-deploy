@@ -35,7 +35,7 @@ spec:
     spec:
       project: aegispay
       source:
-        repoURL: https://github.com/<your-org>/aegispay-deploy.git
+        repoURL: https://github.com/Rakshi-72/aegispay-deploy.git
         targetRevision: "{{ .branch }}"
         path: .
         helm:
