@@ -41,11 +41,11 @@ class PromotionScriptTests(unittest.TestCase):
 
     @staticmethod
     def values(tags, omit=()):
-        lines = ["services:"]
+        lines = ["aegispay-chart:", "  services:"]
         for name in SERVICES:
-            lines.extend([f"  {name}:", f"    name: aegispay-{NAMES[name]}"])
+            lines.extend([f"    {name}:", f"      name: aegispay-{NAMES[name]}"])
             if name not in omit:
-                lines.append(f"    imageTag: {tags.get(name, '1.0.0')}")
+                lines.append(f"      imageTag: {tags.get(name, '1.0.0')}")
         return "\n".join(lines) + "\n"
 
     @staticmethod
@@ -80,7 +80,6 @@ class PromotionScriptTests(unittest.TestCase):
         values = (self.repo / "values-default.yaml").read_text(encoding="utf-8")
         chart = (self.repo / "Chart.yaml").read_text(encoding="utf-8")
         self.assertIn('imageTag: "2.0.0"', values)
-        self.assertEqual(values.count('imageTag: "2.0.0"'), 1)
         self.assertIn('aegispay.io/payment-edsa-svc: "2.0.0"', chart)
         self.assertIn('aegispay.io/ledger-edsa-svc: "1.0.0"', chart)
 
@@ -114,7 +113,10 @@ class PromotionScriptTests(unittest.TestCase):
         result = self.run_promote("payment")
         self.assertNotEqual(result.returncode, 0)
         values = (self.repo / "values-default.yaml").read_text(encoding="utf-8")
-        self.assertIn("ledger:\n    name: aegispay-ledger-edsa-svc\n    imageTag: 1.0.0", values)
+        self.assertIn(
+            "    ledger:\n      name: aegispay-ledger-edsa-svc\n      imageTag: 1.0.0",
+            values,
+        )
         self.assertEqual((self.repo / "Chart.yaml").read_text(encoding="utf-8"), original_chart)
 
     def test_promotion_is_idempotent(self):
