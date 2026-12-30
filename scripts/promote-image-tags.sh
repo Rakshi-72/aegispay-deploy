@@ -39,7 +39,7 @@ for key in $SERVICES; do
   tag="$(awk -v key="    ${key}:" '
     $0 == key { in_svc = 1; next }
     in_svc && /^    [^ ]/ { exit }
-    in_svc && $1 == "imageTag:" { gsub(/"/, "", $2); print $2; exit }
+    in_svc && $1 == "imageTag:" { gsub(/["\047]/, "", $2); print $2; exit }
   ' <<<"$SOURCE_VALUES")"
   if [[ -z "$tag" ]]; then
     echo "No imageTag for '${key}' in ${SOURCE_REF}" >&2

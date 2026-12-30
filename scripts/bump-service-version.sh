@@ -36,9 +36,9 @@ if ! awk -v key="    ${SERVICE_KEY}:" -v tag="$NEW_VERSION" '
   in_svc && (/^    [^ #]/ || /^  [^ #]/ || /^[^ #]/) { in_svc = 0 }
   $0 == key { in_svc = 1 }
   in_svc && $1 == "imageTag:" {
-    sub(/"[^"]*"/, "\"" tag "\"")
+    # Replace the value whether it is double quoted, single quoted or bare.
+    if (sub(/imageTag:[ \t]*("[^"]*"|\047[^\047]*\047|[^ \t#]+)/, "imageTag: \"" tag "\"")) found = 1
     in_svc = 0
-    found = 1
   }
   { print }
   END { exit found ? 0 : 1 }
