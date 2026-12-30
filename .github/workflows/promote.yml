@@ -1,0 +1,154 @@
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Environment to promote to (source is the environment before it)"
+        required: true
+        type: choice
+        options: [qcp, uat, pdt, prd]
+      service:
+        description: "Service to promote"
+        required: true
+        type: choice
+        default: all
+        options: [all, payment, ledger, risk, notification]
+
+permissions: {}
+
+concurrency:
+  group: promote-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      TARGET: ${{ inputs.target }}
+      SERVICE: ${{ inputs.service }}
+    steps:
+      - name: Resolve source environment
+        run: |
+          case "$TARGET" in
+            qcp) SOURCE=iso ;;
+            uat) SOURCE=qcp ;;
+            pdt) SOURCE=uat ;;
+            prd) SOURCE=pdt ;;
+            *) echo "Unknown target: $TARGET" >&2; exit 1 ;;
+          esac
+          echo "SOURCE=$SOURCE" >> "$GITHUB_ENV"
+          echo "BRANCH=promote/$TARGET" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.target }}
+          fetch-depth: 0
+
+      - name: Prepare the single promotion branch
+        id: branch
+        run: |
+          set -euo pipefail
+          git fetch origin \
+            "+refs/heads/iso:refs/remotes/origin/iso" \
+            "+refs/heads/$TARGET:refs/remotes/origin/$TARGET" \
+            "+refs/heads/$SOURCE:refs/remotes/origin/$SOURCE"
+
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            REMOTE_SHA="$(git rev-parse "origin/$BRANCH")"
+            git checkout -B "$BRANCH" "origin/$BRANCH"
+            git merge --no-edit "origin/$TARGET"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "remote_sha=$REMOTE_SHA" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -B "$BRANCH" "origin/$TARGET"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "remote_sha=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Copy image tags from the source environment
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools"
+          for f in promote-image-tags.sh bump-service-version.sh; do
+            git show "origin/iso:scripts/$f" > "$RUNNER_TEMP/tools/$f"
+          done
+          TARGET_ROOT="$PWD" bash "$RUNNER_TEMP/tools/promote-image-tags.sh" "origin/$SOURCE" "$SERVICE"             | tee "$RUNNER_TEMP/promoted.txt"
+
+          if ! git diff --quiet -- Chart.yaml values-default.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Chart.yaml values-default.yaml
+            git commit -m "chore(deploy): promote ${SERVICE} image tags from ${SOURCE} to ${TARGET}"
+          fi
+
+          if git diff --quiet "origin/$TARGET" HEAD -- Chart.yaml values-default.yaml; then
+            echo "CHANGED=false" >> "$GITHUB_ENV"
+          else
+            echo "CHANGED=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Close stale promotion PR and reset its branch
+        if: env.CHANGED == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh pr list --head "$BRANCH" --base "$TARGET" --state open --json number --jq '.[0].number // empty')"
+          if [[ -n "$EXISTING" ]]; then
+            gh pr close "$EXISTING" --comment "The source and target image tags now match; this promotion is no longer needed."
+          fi
+
+          if [[ "${{ steps.branch.outputs.exists }}" == "true" ]]; then
+            git reset --hard "origin/$TARGET"
+            git push --force-with-lease="refs/heads/$BRANCH:${{ steps.branch.outputs.remote_sha }}" origin "$BRANCH"
+          fi
+
+      - name: Push and open or update the promotion PR
+        if: env.CHANGED == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ steps.branch.outputs.exists }}" == "true" ]]; then
+            git push --force-with-lease="refs/heads/$BRANCH:${{ steps.branch.outputs.remote_sha }}" origin "$BRANCH"
+          else
+            git push --set-upstream origin "$BRANCH"
+          fi
+
+          TITLE="chore(deploy): promote ${SERVICE} image tags to ${TARGET}"
+          EXISTING="$(gh pr list --head "$BRANCH" --base "$TARGET" --state open --json number --jq '.[0].number // empty')"
+          {
+            echo "## Summary"
+            echo "Promote \`${SERVICE}\` image tags from \`${SOURCE}\` to \`${TARGET}\`."
+            echo
+            echo "## Type of Change"
+            echo "chore"
+            echo
+            echo "## Changes"
+            git diff --unified=0 "origin/$TARGET" HEAD -- Chart.yaml values-default.yaml               | awk '/^\+\+\+/{next} /^\+/{print "- " substr($0, 2)}'
+            echo "- Files changed: $(git diff --name-only "origin/$TARGET" HEAD -- Chart.yaml values-default.yaml | paste -sd' ')"
+            echo
+            echo "## Verification"
+            echo "- Generated by ${RUN_URL}"
+            echo "- Confirm the promoted image is healthy in \`${SOURCE}\` before merging."
+            echo
+            echo "## Risk & Rollback"
+            echo "Argo CD reconciles \`${TARGET}\` on merge. Roll back by reverting the merge commit."
+            echo
+            echo "## Checklist"
+            echo "- [x] PR title follows Conventional Commits"
+            echo "- [x] No secrets committed"
+          } > "$RUNNER_TEMP/body.md"
+
+          if [[ -n "$EXISTING" ]]; then
+            gh pr edit "$EXISTING" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated promotion PR #$EXISTING"
+          else
+            gh pr create --head "$BRANCH" --base "$TARGET" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
