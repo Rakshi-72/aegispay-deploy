@@ -63,6 +63,7 @@ aegispay-chart:
         mongo: true
         redis: true
         kafka: true
+        keycloak: true
         publicHttps: false
       # Per-MS Quarkus application properties / env vars (overrides global.env)
       env:
@@ -94,6 +95,7 @@ aegispay-chart:
         mongo: true
         redis: true
         kafka: true
+        keycloak: true
         publicHttps: false
       env:
         QUARKUS_MONGODB_DATABASE: "ledger_db"
@@ -118,6 +120,7 @@ aegispay-chart:
         mongo: true
         redis: true
         kafka: false # Pure SOA: physically blocked from Kafka port 9092!
+        keycloak: true
         publicHttps: false
       env:
         QUARKUS_MONGODB_DATABASE: "risk_db"
@@ -143,6 +146,7 @@ aegispay-chart:
         mongo: true
         redis: false
         kafka: true
+        keycloak: false # Pure EDA: zero inbound business HTTP / no quarkus-oidc
         publicHttps: true
       env:
         QUARKUS_MONGODB_DATABASE: "webhooks_db"
