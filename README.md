@@ -10,9 +10,11 @@ MS PR merged ──► CI runs scripts/bump-service-version.sh on `iso`
 ```
 
 ## Promoting an Environment
-Run **Actions → promote** and pick the target environment and service. It opens a PR that copies the image tags from the previous environment (`iso` → `qcp` → `uat` → `pdt` → `prd`) and leaves the target's own config untouched.
+Run **Actions → promote** from the `iso` branch and pick the target environment and service. The workflow reads its version-controlled scripts from `origin/iso`, while it edits only the selected target environment's values. There is one promotion branch and PR per target; subsequent service promotions update that same PR rather than creating competing PRs.
 
-One-time setup: push the env branches (`git push origin qcp uat pdt prd`) and enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
+The PR copies image tags from the previous environment (`iso` → `qcp` → `uat` → `pdt` → `prd`) and leaves the target's environment-specific configuration untouched.
+
+One-time setup: push the environment branches (`git push origin qcp uat pdt prd`), protect each branch with PR-required rules, and enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**.
 
 ## Configuration Layering Precedence (Lowest → Highest)
 1. [charts/aegispay-chart/values.yaml](file:///D:/coding/aegispay-deploy/charts/aegispay-chart/values.yaml) — chart structural baseline
