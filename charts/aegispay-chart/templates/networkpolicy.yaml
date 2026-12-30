@@ -104,6 +104,19 @@ spec:
         - protocol: TCP
           port: 9092
     {{- end }}
+    {{- if $svc.egress.keycloak }}
+    # OIDC discovery/JWKS fetch from Keycloak in the identity namespace only
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: identity
+          podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- end }}
     # OTLP telemetry export to the observability namespace
     - to:
         - namespaceSelector:
