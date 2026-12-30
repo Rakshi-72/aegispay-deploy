@@ -30,7 +30,7 @@ esac
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # 1. Update Chart.yaml annotation for release tracking
-sed -i.bak -E "s|(aegispay\.io/${SVC_NAME}: \")[^\"]+(\")|\1${NEW_VERSION}\2|" "$REPO_ROOT/Chart.yaml"
+sed -i.bak -E "s|(aegispay\.io/${SVC_NAME#aegispay-}: \")[^\"]+(\")|\1${NEW_VERSION}\2|" "$REPO_ROOT/Chart.yaml"
 rm -f "$REPO_ROOT/Chart.yaml.bak"
 
 # 2. Update that microservice's imageTag block in values-default.yaml
