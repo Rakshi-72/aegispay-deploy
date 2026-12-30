@@ -46,6 +46,7 @@ services:
       mongo: true
       redis: true
       kafka: true
+      keycloak: true
       publicHttps: false
 
   ledger:
@@ -66,6 +67,7 @@ services:
       mongo: true
       redis: true
       kafka: true
+      keycloak: true
       publicHttps: false
 
   risk:
@@ -86,6 +88,7 @@ services:
       mongo: true
       redis: true
       kafka: false # Pure SOA: physically blocked from Kafka port 9092!
+      keycloak: true
       publicHttps: false
 
   notification:
@@ -106,4 +109,5 @@ services:
       mongo: true
       redis: false
       kafka: true
+      keycloak: false # Pure EDA: zero inbound business HTTP / no quarkus-oidc
       publicHttps: true
