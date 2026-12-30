@@ -52,7 +52,10 @@ jobs:
         id: branch
         run: |
           set -euo pipefail
-          git fetch origin             "+refs/heads/$TARGET:refs/remotes/origin/$TARGET"             "+refs/heads/$SOURCE:refs/remotes/origin/$SOURCE"
+          git fetch origin \
+            "+refs/heads/iso:refs/remotes/origin/iso" \
+            "+refs/heads/$TARGET:refs/remotes/origin/$TARGET" \
+            "+refs/heads/$SOURCE:refs/remotes/origin/$SOURCE"
 
           if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
             git fetch origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
@@ -72,7 +75,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/tools"
           for f in promote-image-tags.sh bump-service-version.sh; do
-            git show "$GITHUB_SHA:scripts/$f" > "$RUNNER_TEMP/tools/$f"
+            git show "origin/iso:scripts/$f" > "$RUNNER_TEMP/tools/$f"
           done
           TARGET_ROOT="$PWD" bash "$RUNNER_TEMP/tools/promote-image-tags.sh" "origin/$SOURCE" "$SERVICE"             | tee "$RUNNER_TEMP/promoted.txt"
 
