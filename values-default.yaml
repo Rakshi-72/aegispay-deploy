@@ -5,7 +5,7 @@
 #   3. namespaces/<namespace>.yaml            (namespace-level overrides)
 
 aegispay-chart:
-  imageRegistry: ghcr.io/aegispay
+  imageRegistry: ghcr.io/rakshi-72
   pullPolicy: IfNotPresent
 
   # Global environment variables injected into EVERY microservice container.

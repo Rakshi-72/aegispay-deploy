@@ -43,7 +43,10 @@ spec:
     {{- end }}
     # Health/metrics scrape from observability plane only
     - from:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
             matchLabels:
               app: prometheus
       ports:
@@ -67,7 +70,10 @@ spec:
     {{- end }}
     {{- if $svc.egress.mongo }}
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
             matchLabels:
               app: mongodb
       ports:
@@ -76,7 +82,10 @@ spec:
     {{- end }}
     {{- if $svc.egress.redis }}
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
             matchLabels:
               app: redis
       ports:
@@ -85,13 +94,29 @@ spec:
     {{- end }}
     {{- if $svc.egress.kafka }}
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: data
+          podSelector:
             matchLabels:
               app: kafka
       ports:
         - protocol: TCP
           port: 9092
     {{- end }}
+    # OTLP telemetry export to the observability namespace
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+          podSelector:
+            matchLabels:
+              app: otel-collector
+      ports:
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 4318
     {{- if $svc.egress.publicHttps }}
     # Outbound merchant webhooks: allow public HTTPS only (block RFC1918 + cloud metadata)
     - to:
