@@ -16,7 +16,8 @@ if [[ -z "$SOURCE_REF" ]]; then
   exit 1
 fi
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="${TARGET_ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
 SOURCE_VALUES="$(git -C "$REPO_ROOT" show "${SOURCE_REF}:values-default.yaml")"
 
 if [[ "$SERVICE" == "all" ]]; then
@@ -44,5 +45,5 @@ for key in $SERVICES; do
     echo "No imageTag for '${key}' in ${SOURCE_REF}" >&2
     exit 1
   fi
-  bash "$REPO_ROOT/scripts/bump-service-version.sh" "$key" "$tag"
+  TARGET_ROOT="$REPO_ROOT" bash "$SCRIPT_DIR/bump-service-version.sh" "$key" "$tag"
 done

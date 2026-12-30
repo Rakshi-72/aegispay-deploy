@@ -27,21 +27,30 @@ case "$SERVICE_KEY" in
     ;;
 esac
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# TARGET_ROOT lets the promote workflow run these scripts against another checkout.
+REPO_ROOT="${TARGET_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 
-# 1. Update Chart.yaml annotation for release tracking
-sed -i.bak -E "s|(aegispay\.io/${SVC_NAME#aegispay-}: \")[^\"]+(\")|\1${NEW_VERSION}\2|" "$REPO_ROOT/Chart.yaml"
-rm -f "$REPO_ROOT/Chart.yaml.bak"
-
-# 2. Update that microservice's imageTag block in values-default.yaml
-awk -v key="    ${SERVICE_KEY}:" -v tag="$NEW_VERSION" '
+# 1. Update that microservice's imageTag block in values-default.yaml.
+#    The search stops at the next key, so a missing imageTag never hits another service.
+if ! awk -v key="    ${SERVICE_KEY}:" -v tag="$NEW_VERSION" '
+  in_svc && (/^    [^ #]/ || /^  [^ #]/ || /^[^ #]/) { in_svc = 0 }
   $0 == key { in_svc = 1 }
   in_svc && $1 == "imageTag:" {
     sub(/"[^"]*"/, "\"" tag "\"")
     in_svc = 0
+    found = 1
   }
   { print }
-' "$REPO_ROOT/values-default.yaml" > "$REPO_ROOT/values-default.yaml.tmp"
+  END { exit found ? 0 : 1 }
+' "$REPO_ROOT/values-default.yaml" > "$REPO_ROOT/values-default.yaml.tmp"; then
+  rm -f "$REPO_ROOT/values-default.yaml.tmp"
+  echo "No imageTag for '${SERVICE_KEY}' in values-default.yaml" >&2
+  exit 1
+fi
 mv "$REPO_ROOT/values-default.yaml.tmp" "$REPO_ROOT/values-default.yaml"
+
+# 2. Update Chart.yaml annotation for release tracking
+sed -i.bak -E "s|(aegispay\.io/${SVC_NAME#aegispay-}: \")[^\"]+(\")|\1${NEW_VERSION}\2|" "$REPO_ROOT/Chart.yaml"
+rm -f "$REPO_ROOT/Chart.yaml.bak"
 
 echo "Updated ${SVC_NAME} -> ${NEW_VERSION} in Chart.yaml and values-default.yaml"
